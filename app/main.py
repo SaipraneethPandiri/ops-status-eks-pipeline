@@ -8,7 +8,7 @@ import time
 
 from fastapi import FastAPI
 
-APP_VERSION = os.getenv("APP_VERSION", "dev")
+APP_VERSION = os.getenv("APP_VERSION", "abc123")
 START_TIME = time.time()
 
 app = FastAPI(title="ops-status-api")
