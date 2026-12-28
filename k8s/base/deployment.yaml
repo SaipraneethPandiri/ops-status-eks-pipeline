@@ -5,6 +5,11 @@ metadata:
   namespace: ops
 spec:
   replicas: 2
+  strategy:
+        type: RollingUpdate
+        rollingUpdate:
+          maxUnavailable: 0
+          maxSurge: 1
   selector:
     matchLabels:
       app: ops-status-api
@@ -18,8 +23,7 @@ spec:
         runAsUser: 10001
       containers:
         - name: api
-          image: ops-status-api:local
-          imagePullPolicy: IfNotPresent
+          image: ops-status-api
           ports:
             - containerPort: 8000
           readinessProbe:
