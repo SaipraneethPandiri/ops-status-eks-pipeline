@@ -15,3 +15,64 @@ jobs:
           python-version: "3.12"
       - run: pip install -r requirements-dev.txt
       - run: pytest -q
+  k8s-smoke:
+    needs: test
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Build image
+        run: docker build --build-arg APP_VERSION=${{ github.sha }} -t ops-status-api:${{ github.sha }} .
+
+      - name: Create kind cluster
+        uses: helm/kind-action@v1
+        with:
+          cluster_name: ci
+
+      - name: Load image into kind
+        run: kind load docker-image ops-status-api:${{ github.sha }} --name ci
+
+      - name: Point overlay at this commit's image
+        working-directory: k8s/overlays/kind
+        run: kustomize edit set image ops-status-api=ops-status-api:${{ github.sha }}
+
+      - name: Deploy
+        run: |
+          kubectl apply -k k8s/overlays/kind
+          kubectl -n ops rollout status deployment/ops-status-api --timeout=120s
+
+      - name: Smoke test
+        run: |
+          kubectl -n ops port-forward svc/ops-status-api 8080:80 &
+          sleep 3
+          curl -fsS localhost:8080/health
+          test "$(curl -fsS localhost:8080/version | jq -r .version)" = "${{ github.sha }}"
+
+      - name: Show cluster state on failure
+        if: failure()
+        run: |
+          kubectl -n ops get pods -o wide
+          kubectl -n ops describe pods
+          kubectl -n ops logs -l app=ops-status-api --tail=50
+
+  publish:
+    needs: [test, k8s-smoke]
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - uses: docker/build-push-action@v6
+        with:
+          context: .
+          push: true
+          tags: ghcr.io/saipraneethpandiri/ops-status-eks-pipeline:${{ github.sha }}
+          build-args: APP_VERSION=${{ github.sha }}  
+    
