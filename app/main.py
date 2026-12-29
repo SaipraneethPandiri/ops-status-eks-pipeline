@@ -36,3 +36,6 @@ def status():
             "used_percent": round(used / total * 100, 1),
         },
     }
+
+def test_deliberate_failure():
+    assert 1 == 2
