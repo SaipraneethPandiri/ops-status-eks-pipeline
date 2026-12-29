@@ -23,3 +23,6 @@ def test_status_shape():
     assert r.status_code == 200
     assert {"hostname", "uptime_seconds", "disk"} <= body.keys()
     assert 0 <= body["disk"]["used_percent"] <= 100
+
+def test_deliberate_failure():
+    assert 1 == 2
