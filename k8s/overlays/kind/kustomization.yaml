@@ -5,4 +5,4 @@ resources:
 images:
   - name: ops-status-api
     newName: ops-status-api
-    newTag: REPLACE_WITH_SHA
+    newTag: d392c92
